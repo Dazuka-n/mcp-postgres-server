@@ -1,0 +1,40 @@
+name: mcp-postgres
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: demo
+    ports:
+      - "5432:5432"
+    volumes:
+      # initdb runs these alphabetically: seed tables, then grant on them.
+      - ../../scripts/seed_demo_db.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+      - ./init-readonly-role.sql:/docker-entrypoint-initdb.d/02-readonly-role.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AUTH_MODE: none          # local dev only; refused when ENV=prod
+      ENV: dev
+      DATABASE_URL: postgresql://mcp_readonly:mcp_readonly@postgres:5432/demo
+      PUBLIC_URL: http://localhost:8000
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

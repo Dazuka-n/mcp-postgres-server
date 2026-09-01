@@ -1,0 +1,37 @@
+# Deploy from the repo root: make deploy
+# (flyctl deploy --config infra/fly/fly.toml --dockerfile infra/docker/Dockerfile .)
+app = "mcp-postgres-server"
+primary_region = "bom"
+
+# Secrets (set with `fly secrets set`, never here):
+#   DATABASE_URL, PUBLIC_URL, OAUTH_ISSUER, OAUTH_JWKS_URL (OAUTH_AUDIENCE only if it differs from PUBLIC_URL)
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8000"
+  ENV = "prod"
+  AUTH_MODE = "oauth"
+  LOG_LEVEL = "INFO"
+  DB_POOL_MIN = "1"
+  DB_POOL_MAX = "5"
+  STATEMENT_TIMEOUT_MS = "5000"
+  MAX_ROWS_PER_PAGE = "100"
+  ALLOWED_SCHEMAS = '["public"]'
+  OAUTH_REQUIRED_SCOPES = '["db:read"]'
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

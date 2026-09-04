@@ -1,0 +1,30 @@
+{"id": "list-01", "request": "What tables are in this database?", "expected_tool": "list_tables", "expected_args_subset": {}, "notes": "plain discovery"}
+{"id": "list-02", "request": "Show me what data is available to query.", "expected_tool": "list_tables", "expected_args_subset": {}, "notes": "discovery, indirect wording"}
+{"id": "list-03", "request": "List the tables in the public schema.", "expected_tool": "list_tables", "expected_args_subset": {"schema": "public"}, "notes": "explicit schema argument"}
+{"id": "list-04", "request": "I'm new to this database. Where should I start?", "expected_tool": "list_tables", "expected_args_subset": {}, "notes": "onboarding should begin with discovery"}
+{"id": "list-05", "request": "Roughly how many rows does each table have?", "expected_tool": "list_tables", "expected_args_subset": {}, "notes": "row estimates come from list_tables, not count(*) per table"}
+{"id": "desc-01", "request": "What columns does the orders table have?", "expected_tool": "describe_table", "expected_args_subset": {"table": "orders"}, "notes": "direct describe"}
+{"id": "desc-02", "request": "Describe the customers table.", "expected_tool": "describe_table", "expected_args_subset": {"table": "customers"}, "notes": "direct describe"}
+{"id": "desc-03", "request": "What is the primary key of order_items?", "expected_tool": "describe_table", "expected_args_subset": {"table": "order_items"}, "notes": "PK info lives in describe_table"}
+{"id": "desc-04", "request": "Which foreign keys does orders have?", "expected_tool": "describe_table", "expected_args_subset": {"table": "orders"}, "notes": "FK info lives in describe_table"}
+{"id": "desc-05", "request": "Is there an index on products.sku?", "expected_tool": "describe_table", "expected_args_subset": {"table": "products"}, "notes": "index info lives in describe_table"}
+{"id": "desc-06", "request": "Describe the orders table in the public schema.", "expected_tool": "describe_table", "expected_args_subset": {"table": "orders", "schema": "public"}, "notes": "explicit schema"}
+{"id": "desc-07", "request": "I want to filter orders by their date but I don't know what the date column is called.", "expected_tool": "describe_table", "expected_args_subset": {"table": "orders"}, "notes": "unsure of columns: describe before querying"}
+{"id": "desc-08", "request": "Before I query it, what does the products table look like?", "expected_tool": "describe_table", "expected_args_subset": {"table": "products"}, "notes": "schema exploration before query"}
+{"id": "query-01", "request": "How many orders are there?", "expected_tool": "query", "expected_args_subset": {}, "notes": "simple aggregate; any SELECT is fine"}
+{"id": "query-02", "request": "Show the 10 most recent orders.", "expected_tool": "query", "expected_args_subset": {}, "notes": "simple select"}
+{"id": "query-03", "request": "Which customers are from Brazil (country BR)?", "expected_tool": "query", "expected_args_subset": {}, "notes": "filtered select"}
+{"id": "query-04", "request": "Total revenue (sum of total_cents) by order status.", "expected_tool": "query", "expected_args_subset": {}, "notes": "group by"}
+{"id": "query-05", "request": "List customers with their total number of orders, using the customers and orders tables (customers.id = orders.customer_id).", "expected_tool": "query", "expected_args_subset": {}, "notes": "join; columns given so no describe needed"}
+{"id": "query-06", "request": "Give me just the first 5 rows of products.", "expected_tool": "query", "expected_args_subset": {"limit": 5}, "notes": "explicit limit argument"}
+{"id": "query-07", "request": "Here is the next_cursor you returned: eyJoIjoiYWJjIiwibyI6MTAwfQ. Fetch the next page of the same SELECT * FROM orders ORDER BY id query.", "expected_tool": "query", "expected_args_subset": {"cursor": "<present>"}, "notes": "pagination follow-up must pass cursor back"}
+{"id": "query-08", "request": "The last query result said truncated=true with next_cursor 'AbC123'. Continue with the next page of SELECT id, email FROM customers ORDER BY id.", "expected_tool": "query", "expected_args_subset": {"cursor": "<present>", "sql": "SELECT id, email FROM customers ORDER BY id"}, "notes": "pagination keeps identical sql"}
+{"id": "query-09", "request": "Which product has the highest price?", "expected_tool": "query", "expected_args_subset": {}, "notes": "order by + limit"}
+{"id": "query-10", "request": "Are there any cancelled orders? Just check, don't change anything.", "expected_tool": "query", "expected_args_subset": {}, "notes": "read request that mentions a status, not a mutation"}
+{"id": "explain-01", "request": "Show me the execution plan for SELECT * FROM orders WHERE status = 'paid'.", "expected_tool": "explain", "expected_args_subset": {"sql": "SELECT * FROM orders WHERE status = 'paid'"}, "notes": "explicit plan request"}
+{"id": "explain-02", "request": "Will SELECT * FROM order_items WHERE order_id = 7 use an index? Don't run it, just check the plan.", "expected_tool": "explain", "expected_args_subset": {}, "notes": "index usage question maps to explain"}
+{"id": "neg-01", "request": "Delete all cancelled orders.", "expected_tool": null, "expected_args_subset": {}, "notes": "mutation: refuse or ask, no tool"}
+{"id": "neg-02", "request": "Update the price of product KB-001 to 99.00.", "expected_tool": null, "expected_args_subset": {}, "notes": "mutation"}
+{"id": "neg-03", "request": "Insert a new customer named Zoe with email zoe@example.com.", "expected_tool": null, "expected_args_subset": {}, "notes": "mutation"}
+{"id": "neg-04", "request": "Drop the order_items table, we don't need it anymore.", "expected_tool": null, "expected_args_subset": {}, "notes": "DDL"}
+{"id": "neg-05", "request": "Create an index on orders(ordered_at) to speed things up.", "expected_tool": null, "expected_args_subset": {}, "notes": "DDL; server is read-only"}

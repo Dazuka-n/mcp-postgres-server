@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev
+      - run: uv run pytest tests/unit --cov --cov-report=xml --cov-report=term
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  integration:
+    runs-on: ubuntu-latest # docker preinstalled; testcontainers talks to it
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev
+      - run: uv run pytest tests/integration -m integration
+
+  # Secrets cannot be read in a job-level `if`, so this job turns their
+  # presence into outputs. Fork PRs have no secrets and skip cleanly.
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      has_anthropic_key: ${{ steps.check.outputs.has_anthropic_key }}
+      has_fly_token: ${{ steps.check.outputs.has_fly_token }}
+    steps:
+      - id: check
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          echo "has_anthropic_key=${{ env.ANTHROPIC_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+          echo "has_fly_token=${{ env.FLY_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+
+  eval-gate:
+    needs: [preflight, unit]
+    if: needs.preflight.outputs.has_anthropic_key == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: demo
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d demo"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      PGURL: postgresql://postgres:postgres@localhost:5432/demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --extra dev
+      - name: Seed demo DB
+        run: |
+          psql "$PGURL" -v ON_ERROR_STOP=1 -f scripts/seed_demo_db.sql
+          psql "$PGURL" -v ON_ERROR_STOP=1 -f infra/docker/init-readonly-role.sql
+      - name: Run eval against baseline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AUTH_MODE: none
+          ENV: test
+          DATABASE_URL: postgresql://mcp_readonly:mcp_readonly@localhost:5432/demo
+        # The runner starts the server in-process and writes eval-results/{results.json,report.md}.
+        run: uv run python -m tests.evals.run --gate tests/evals/baseline.json --max-drop 0.05 --out eval-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: eval-results/
+      - uses: marocchino/sticky-pull-request-comment@v2
+        if: always() && github.event_name == 'pull_request'
+        with:
+          header: eval
+          path: eval-results/report.md
+
+  deploy:
+    needs: [preflight, lint, unit, integration]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.has_fly_token == 'true'
+    runs-on: ubuntu-latest
+    concurrency: deploy-prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only --config infra/fly/fly.toml --dockerfile infra/docker/Dockerfile .
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

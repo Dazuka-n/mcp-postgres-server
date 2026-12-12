@@ -34,7 +34,7 @@ jobs:
           enable-cache: true
       - run: uv sync --extra dev
       - run: uv run pytest tests/unit --cov --cov-report=xml --cov-report=term
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage.xml
@@ -103,7 +103,7 @@ jobs:
           DATABASE_URL: postgresql://mcp_readonly:mcp_readonly@localhost:5432/demo
         # The runner starts the server in-process and writes eval-results/{results.json,report.md}.
         run: uv run python -m tests.evals.run --gate tests/evals/baseline.json --max-drop 0.05 --out eval-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: eval-results

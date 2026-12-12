@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "mcp[cli]>=2.0",
-    "pydantic>=2.8",
+    "pydantic>=2.14.4",
     "pydantic-settings>=2.4",
     "structlog>=24.1",
     "asyncpg>=0.29",

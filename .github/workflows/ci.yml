@@ -108,7 +108,7 @@ jobs:
         with:
           name: eval-results
           path: eval-results/
-      - uses: marocchino/sticky-pull-request-comment@v2
+      - uses: marocchino/sticky-pull-request-comment@v4
         if: always() && github.event_name == 'pull_request'
         with:
           header: eval
